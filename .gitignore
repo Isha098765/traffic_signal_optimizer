@@ -1,0 +1,78 @@
+# ===================================================
+# .gitignore — AI Traffic Optimizer
+# ===================================================
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Large data files
+datasets/raw/videos/
+datasets/raw/*.mp4
+datasets/raw/*.avi
+datasets/raw/*.mkv
+datasets/processed/detections/*.json
+datasets/generated/sumo_fixed/
+datasets/generated/sumo_adaptive/
+
+# ML model artifacts (large binaries)
+experiments/results/models/*.pkl
+experiments/results/models/*.keras
+experiments/results/models/*.pt
+# Keep metadata JSON files
+!experiments/results/models/metadata/
+
+# SUMO output files
+*.log
+*.xml.bak
+simulation/networks/*.net.xml.bak
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Docker
+.docker/
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Logs
+logs/
+*.log

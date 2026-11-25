@@ -1,0 +1,38 @@
+{
+  "horizon_5min": {
+    "model_path": "xgboost_horizon_5min.joblib",
+    "feature_importances": {
+      "vehicle_count": 0.6867,
+      "congestion_score_current": 0.0784,
+      "occupancy": 0.0678,
+      "average_speed_kmh": 0.0581,
+      "queue_length": 0.0545,
+      "waiting_time_sec": 0.0545,
+      "density_veh_km": 0.0
+    }
+  },
+  "horizon_10min": {
+    "model_path": "xgboost_horizon_10min.joblib",
+    "feature_importances": {
+      "vehicle_count": 0.665,
+      "occupancy": 0.1325,
+      "congestion_score_current": 0.059,
+      "average_speed_kmh": 0.053,
+      "waiting_time_sec": 0.0478,
+      "queue_length": 0.0426,
+      "density_veh_km": 0.0
+    }
+  },
+  "horizon_15min": {
+    "model_path": "xgboost_horizon_15min.joblib",
+    "feature_importances": {
+      "vehicle_count": 0.7238,
+      "occupancy": 0.0661,
+      "congestion_score_current": 0.0601,
+      "waiting_time_sec": 0.0515,
+      "queue_length": 0.0498,
+      "average_speed_kmh": 0.0487,
+      "density_veh_km": 0.0
+    }
+  }
+}

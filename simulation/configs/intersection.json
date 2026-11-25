@@ -1,0 +1,103 @@
+{
+  "intersection_id": "main_crossroads",
+  "description": "Four-way intersection - pixel coordinates for 1920x1080 video",
+  "directions": {
+    "NORTH": {
+      "polygon": [
+        [
+          800,
+          0
+        ],
+        [
+          1120,
+          0
+        ],
+        [
+          1120,
+          400
+        ],
+        [
+          800,
+          400
+        ]
+      ],
+      "centroid": [
+        960,
+        200
+      ]
+    },
+    "SOUTH": {
+      "polygon": [
+        [
+          800,
+          680
+        ],
+        [
+          1120,
+          680
+        ],
+        [
+          1120,
+          1080
+        ],
+        [
+          800,
+          1080
+        ]
+      ],
+      "centroid": [
+        960,
+        880
+      ]
+    },
+    "EAST": {
+      "polygon": [
+        [
+          1280,
+          350
+        ],
+        [
+          1920,
+          350
+        ],
+        [
+          1920,
+          730
+        ],
+        [
+          1280,
+          730
+        ]
+      ],
+      "centroid": [
+        1600,
+        540
+      ]
+    },
+    "WEST": {
+      "polygon": [
+        [
+          0,
+          350
+        ],
+        [
+          640,
+          350
+        ],
+        [
+          640,
+          730
+        ],
+        [
+          0,
+          730
+        ]
+      ],
+      "centroid": [
+        320,
+        540
+      ]
+    }
+  },
+  "note": "Adjust polygon coordinates to match your actual video/camera view"
+}

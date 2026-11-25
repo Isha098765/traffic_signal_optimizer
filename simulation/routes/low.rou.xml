@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Low traffic - 200 veh/hour total -->
+<routes>
+    <vType id="car"        accel="2.6" decel="4.5" length="4.5"  maxSpeed="13.89" color="0.2,0.6,1.0"/>
+    <vType id="motorcycle" accel="3.5" decel="5.0" length="2.0"  maxSpeed="16.67" color="1.0,0.5,0.0"/>
+    <vType id="bus"        accel="1.2" decel="3.5" length="12.0" maxSpeed="11.11" color="0.8,0.2,0.2"/>
+    <vType id="truck"      accel="1.0" decel="3.0" length="8.0"  maxSpeed="11.11" color="0.4,0.3,0.2"/>
+
+    <flow id="f_0" type="car" from="north_in" to="south_out" begin="0" end="3600" vehsPerHour="24"/>
+    <flow id="f_1" type="motorcycle" from="north_in" to="south_out" begin="0" end="3600" vehsPerHour="5"/>
+    <flow id="f_2" type="bus" from="north_in" to="south_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_3" type="truck" from="north_in" to="south_out" begin="0" end="3600" vehsPerHour="3"/>
+    <flow id="f_4" type="car" from="south_in" to="north_out" begin="0" end="3600" vehsPerHour="24"/>
+    <flow id="f_5" type="motorcycle" from="south_in" to="north_out" begin="0" end="3600" vehsPerHour="5"/>
+    <flow id="f_6" type="bus" from="south_in" to="north_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_7" type="truck" from="south_in" to="north_out" begin="0" end="3600" vehsPerHour="3"/>
+    <flow id="f_8" type="car" from="east_in" to="west_out" begin="0" end="3600" vehsPerHour="24"/>
+    <flow id="f_9" type="motorcycle" from="east_in" to="west_out" begin="0" end="3600" vehsPerHour="5"/>
+    <flow id="f_10" type="bus" from="east_in" to="west_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_11" type="truck" from="east_in" to="west_out" begin="0" end="3600" vehsPerHour="3"/>
+    <flow id="f_12" type="car" from="west_in" to="east_out" begin="0" end="3600" vehsPerHour="24"/>
+    <flow id="f_13" type="motorcycle" from="west_in" to="east_out" begin="0" end="3600" vehsPerHour="5"/>
+    <flow id="f_14" type="bus" from="west_in" to="east_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_15" type="truck" from="west_in" to="east_out" begin="0" end="3600" vehsPerHour="3"/>
+    <flow id="f_16" type="car" from="north_in" to="east_out" begin="0" end="3600" vehsPerHour="10"/>
+    <flow id="f_17" type="motorcycle" from="north_in" to="east_out" begin="0" end="3600" vehsPerHour="2"/>
+    <flow id="f_18" type="bus" from="north_in" to="east_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_19" type="truck" from="north_in" to="east_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_20" type="car" from="east_in" to="north_out" begin="0" end="3600" vehsPerHour="10"/>
+    <flow id="f_21" type="motorcycle" from="east_in" to="north_out" begin="0" end="3600" vehsPerHour="2"/>
+    <flow id="f_22" type="bus" from="east_in" to="north_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_23" type="truck" from="east_in" to="north_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_24" type="car" from="south_in" to="west_out" begin="0" end="3600" vehsPerHour="10"/>
+    <flow id="f_25" type="motorcycle" from="south_in" to="west_out" begin="0" end="3600" vehsPerHour="2"/>
+    <flow id="f_26" type="bus" from="south_in" to="west_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_27" type="truck" from="south_in" to="west_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_28" type="car" from="west_in" to="south_out" begin="0" end="3600" vehsPerHour="10"/>
+    <flow id="f_29" type="motorcycle" from="west_in" to="south_out" begin="0" end="3600" vehsPerHour="2"/>
+    <flow id="f_30" type="bus" from="west_in" to="south_out" begin="0" end="3600" vehsPerHour="1"/>
+    <flow id="f_31" type="truck" from="west_in" to="south_out" begin="0" end="3600" vehsPerHour="1"/>
+</routes>

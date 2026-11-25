@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <input>
+        <net-file value="../networks/crossroads.net.xml"/>
+        <route-files value="../routes/low.rou.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="3600"/>
+        <step-length value="1"/>
+    </time>
+    <processing>
+        <collision.action value="warn"/>
+        <time-to-teleport value="300"/>
+    </processing>
+    <output>
+        <summary-output value="../../experiments/results/summary_low_fixed.xml"/>
+        <tripinfo-output value="../../experiments/results/tripinfo_low_fixed.xml"/>
+    </output>
+</configuration>

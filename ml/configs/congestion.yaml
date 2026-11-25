@@ -1,0 +1,16 @@
+congestion:
+  normalization:
+    max_density_veh_km: 120.0
+    max_occupancy: 1.0
+    max_queue_vehicles: 50.0
+    max_speed_kmh: 60.0
+  thresholds:
+    high: 75
+    low: 25
+    moderate: 50
+    severe: 100
+  weights:
+    density: 0.3
+    occupancy: 0.15
+    queue: 0.3
+    speed: 0.25
