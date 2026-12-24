@@ -9,10 +9,12 @@ Generates realistic traffic features over time under diverse urban demand profil
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from pathlib import Path
 
 
-def generate_traffic_dataset(num_samples: int = 2400, seed: int = 42) -> pd.DataFrame:
+STEPS_PER_DAY = 2880  # one row per approach every 30 seconds
+
+
+def generate_traffic_dataset(days: int = 5, seed: int = 42) -> pd.DataFrame:
     """
     Generate synthetic time-series traffic observation DataFrame.
 
@@ -25,12 +27,12 @@ def generate_traffic_dataset(num_samples: int = 2400, seed: int = 42) -> pd.Data
     records = []
 
     directions = ["NORTH", "SOUTH", "EAST", "WEST"]
-    total_steps = num_samples // len(directions)
+    total_steps = days * STEPS_PER_DAY
 
     for i in range(total_steps):
-        sim_time = i * 30.0  # 30-second steps (covers 20 hours of traffic)
+        sim_time = i * 30.0
 
-        # Diurnal pattern (peak morning t=300-600, evening peak t=1200-1500)
+        # Morning peak around 07:00 and evening peak around 17:00
         time_of_day_norm = (sim_time % 86400) / 86400.0
         peak1 = np.exp(-((time_of_day_norm - 0.3) ** 2) / 0.005)
         peak2 = np.exp(-((time_of_day_norm - 0.7) ** 2) / 0.005)
@@ -80,12 +82,3 @@ def generate_traffic_dataset(num_samples: int = 2400, seed: int = 42) -> pd.Data
         df[col] = (df[col] + np.random.normal(0, 2.0, len(df))).clip(0, 100)
 
     return df
-
-
-if __name__ == "__main__":
-    out_dir = Path("datasets/processed")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    df = generate_traffic_dataset(num_samples=3200)
-    out_csv = out_dir / "synthetic_traffic_dataset.csv"
-    df.to_csv(out_csv, index=False)
-    print(f"[synthetic_data] Saved dataset with {len(df)} records to {out_csv}")

@@ -1,77 +1,67 @@
 """
-simulation/controllers/adaptive_controller.py
+Adaptive signal controller.
 
-TraCI-based Adaptive Signal Controller.
-Reads live SUMO / simulation traffic states, computes rolling features, queries ML predictor,
-invokes the Heuristic / GA signal optimizer, and commands the traffic light.
+Every few seconds it reads the traffic state from SUMO and asks the heuristic optimizer
+which direction should be green. A change always goes through yellow and all-red.
 """
 
 from __future__ import annotations
-import sys
+
 from pathlib import Path
-from typing import Optional, Dict
+
+from ml.features.congestion import CongestionEstimator
+from ml.features.extractor import FeatureExtractor
+from ml.optimization.heuristic_optimizer import HeuristicOptimizer, SignalConstraints, SignalDecision
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
-from ml.features.extractor import FeatureExtractor
-from ml.prediction.predictor import CongestionPredictor
-from ml.optimization.heuristic_optimizer import HeuristicOptimizer, TrafficState, SignalDecision
+# Phase numbers in crossroads.net.xml: 0 NS green, 1 yellow, 2 all-red, 3 EW green, 4 yellow, 5 all-red
+GREEN_PHASE = {"NS": 0, "EW": 3}
+HOLD_SEC = 100_000  # keep the green until the controller ends it
 
 
 class AdaptiveController:
-    """AI Adaptive Signal Controller connecting TraCI with perception & ML optimizer."""
-
-    def __init__(self, tl_id: str = "center"):
+    def __init__(self, tl_id: str = "center", use_ml: bool = False, decision_interval_sec: int = 5):
         self.tl_id = tl_id
+        self.interval = decision_interval_sec
         self.extractor = FeatureExtractor()
-        self.predictor = CongestionPredictor(models_dir=ROOT / "experiments" / "results" / "models")
-        self.optimizer = HeuristicOptimizer()
-        self.current_phase = "NS"
-        self.elapsed_green_sec = 0.0
-        self.last_switch_time = 0.0
-        self.history: list[dict] = []
-
-    def initialize(self, traci_module):
-        """Set up initial SUMO traffic light program."""
-        try:
-            traci_module.trafficlight.setPhase(self.tl_id, 0)  # Phase 0 = NS Green
-        except Exception as e:
-            print(f"[AdaptiveController] Warning setting initial phase: {e}")
-
-    def step(self, traci_module, sim_time: float) -> SignalDecision:
-        """
-        Simulation step handler called at every timestep (1 sec).
-        """
-        self.elapsed_green_sec += 1.0
-
-        # 1. Read traffic state from SUMO TraCI
-        state: TrafficState = self.extractor.update_from_sumo(traci_module, sim_time)
-
-        # 2. Add ML Congestion Predictions
-        state = self.predictor.predict(state)
-
-        # 3. Optimize signal phase and duration
-        decision: SignalDecision = self.optimizer.optimize(
-            state=state,
-            current_phase=self.current_phase,
-            elapsed_green_sec=self.elapsed_green_sec,
+        self.estimator = CongestionEstimator()
+        self.optimizer = HeuristicOptimizer(
+            SignalConstraints.from_yaml(ROOT / "ml" / "configs" / "signal_constraints.yaml")
         )
+        self.predictor = None
+        if use_ml:
+            from ml.prediction.predictor import CongestionPredictor
+            self.predictor = CongestionPredictor(ROOT / "experiments" / "results" / "models")
+        self.current_phase = "NS"
+        self.elapsed_green_sec = 0
+        self.state = None
+        self.last_decision: SignalDecision | None = None
 
-        # 4. Apply recommendation to SUMO traffic light
-        if decision.switched:
-            self.current_phase = decision.recommended_phase
-            self.elapsed_green_sec = 0.0
-            self.last_switch_time = sim_time
+    def initialize(self, traci) -> None:
+        traci.trafficlight.setPhase(self.tl_id, GREEN_PHASE["NS"])
+        traci.trafficlight.setPhaseDuration(self.tl_id, HOLD_SEC)
 
-            # Map phase to SUMO phase index (0=NS Green, 3=EW Green)
-            sumo_phase_idx = 0 if decision.recommended_phase == "NS" else 3
-            try:
-                traci_module.trafficlight.setPhase(self.tl_id, sumo_phase_idx)
-                traci_module.trafficlight.setPhaseDuration(self.tl_id, decision.recommended_green_sec)
-            except Exception:
-                pass
+    def step(self, traci, sim_time: float) -> None:
+        if traci.trafficlight.getPhase(self.tl_id) != GREEN_PHASE[self.current_phase]:
+            return  # yellow or all-red: SUMO moves on to the next green by itself
 
-        self.history.append(decision.to_dict())
-        return decision
+        if self.elapsed_green_sec == 0:
+            traci.trafficlight.setPhaseDuration(self.tl_id, HOLD_SEC)
+        self.elapsed_green_sec += 1
+        if self.elapsed_green_sec % self.interval:
+            return
+
+        self.state = self.extractor.update_from_sumo(traci, sim_time)
+        for direction in ("north", "south", "east", "west"):
+            approach = getattr(self.state, direction)
+            approach.congestion_score = self.estimator.score_direction(approach)
+        if self.predictor:
+            self.predictor.predict(self.state)
+
+        self.last_decision = self.optimizer.optimize(self.state, self.current_phase, self.elapsed_green_sec)
+        if self.last_decision.switched:
+            yellow = GREEN_PHASE[self.current_phase] + 1
+            traci.trafficlight.setPhase(self.tl_id, yellow)
+            self.current_phase = self.last_decision.recommended_phase
+            self.elapsed_green_sec = 0

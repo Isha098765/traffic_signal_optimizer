@@ -1,12 +1,10 @@
 """
-Generate the SUMO four-way crossroads network XML files.
-Run this script once to create the network before simulation.
+Build the SUMO road network and the route file for each traffic scenario.
 
-Usage:
     python scripts/generate_network.py
 """
 
-import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,67 +12,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NETWORKS_DIR = ROOT / "simulation" / "networks"
 ROUTES_DIR = ROOT / "simulation" / "routes"
-CONFIGS_DIR = ROOT / "simulation" / "configs"
 
 
-def get_sumo_home() -> Path:
-    sumo_home = os.environ.get("SUMO_HOME")
-    if sumo_home:
-        return Path(sumo_home)
-    # Common Windows locations
-    candidates = [
-        Path("C:/Program Files/Eclipse/Sumo"),
-        Path("C:/sumo"),
-        Path("C:/Program Files/SUMO"),
-    ]
-    for c in candidates:
-        if c.exists():
-            return c
-    return None
-
-
-def write_network_xml():
-    """Write a minimal four-way intersection network XML directly."""
-    net_xml = """\
-<?xml version="1.0" encoding="UTF-8"?>
-<net version="1.16" junctionCornerDetail="5" limitTurnSpeed="5.50"
-     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-     xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
-
-    <!-- Edges approach lengths 300m each, 2 lanes, 50km/h -->
-    <!-- North approach (vehicles coming FROM north, heading south into intersection) -->
-    <edge id="north_in"  from="north_node"  to="center" numLanes="2" speed="13.89" length="300"/>
-    <edge id="north_out" from="center"      to="north_node" numLanes="2" speed="13.89" length="300"/>
-
-    <!-- South approach -->
-    <edge id="south_in"  from="south_node"  to="center" numLanes="2" speed="13.89" length="300"/>
-    <edge id="south_out" from="center"      to="south_node" numLanes="2" speed="13.89" length="300"/>
-
-    <!-- East approach -->
-    <edge id="east_in"   from="east_node"   to="center" numLanes="2" speed="13.89" length="300"/>
-    <edge id="east_out"  from="center"      to="east_node"  numLanes="2" speed="13.89" length="300"/>
-
-    <!-- West approach -->
-    <edge id="west_in"   from="west_node"   to="center" numLanes="2" speed="13.89" length="300"/>
-    <edge id="west_out"  from="center"      to="west_node"  numLanes="2" speed="13.89" length="300"/>
-
-</net>
-"""
-    print("[INFO] Network XML is written as a template.")
-    print("[INFO] Use netgenerate (shipped with SUMO) for a full simulation-ready network.")
-    print("[INFO] See scripts/generate_network.py for netgenerate command.")
-
-
-def write_netgenerate_command():
-    """Print the netgenerate command to run manually."""
-    cmd = (
-        'netgenerate --grid --grid.number=2 --grid.length=300 '
-        '--default.lanenumber=2 --default.speed=13.89 '
-        '--tls.set=0/1 '
-        '-o simulation/networks/crossroads.net.xml'
-    )
-    print("\n[INFO] To generate a proper SUMO network, run this after installing SUMO:")
-    print(f"  {cmd}\n")
+def build_network():
+    beside_python = Path(sys.executable).parent / "netconvert"
+    netconvert = shutil.which("netconvert") or shutil.which(str(beside_python))
+    if not netconvert:
+        raise SystemExit("SUMO was not found. Install it with: pip install -r simulation/requirements.txt")
+    subprocess.run([
+        netconvert,
+        "-n", str(NETWORKS_DIR / "source/crossroads.nod.xml"),
+        "-e", str(NETWORKS_DIR / "source/crossroads.edg.xml"),
+        "-o", str(NETWORKS_DIR / "crossroads.net.xml"),
+        "--no-turnarounds",
+        "--tls.green.time", "45", "--tls.yellow.time", "3",
+        "--tls.allred.time", "2", "--tls.left-green.time", "0",
+    ], check=True)
 
 
 def write_routes():
@@ -237,125 +190,6 @@ def write_routes():
         print(f"  [OK] Written: {out.name}")
 
 
-def write_sumo_configs():
-    """Write .sumocfg files for each scenario × controller combination."""
-    CONFIGS_DIR.mkdir(parents=True, exist_ok=True)
-    scenarios = ["low", "balanced", "north_heavy", "east_heavy", "peak_hour", "surge", "uneven"]
-    controllers = ["fixed", "adaptive"]
-
-    for scenario in scenarios:
-        for ctrl in controllers:
-            cfg_xml = f"""\
-<?xml version="1.0" encoding="UTF-8"?>
-<configuration>
-    <input>
-        <net-file value="../networks/crossroads.net.xml"/>
-        <route-files value="../routes/{scenario}.rou.xml"/>
-    </input>
-    <time>
-        <begin value="0"/>
-        <end value="3600"/>
-        <step-length value="1"/>
-    </time>
-    <processing>
-        <collision.action value="warn"/>
-        <time-to-teleport value="300"/>
-    </processing>
-    <output>
-        <summary-output value="../../experiments/results/summary_{scenario}_{ctrl}.xml"/>
-        <tripinfo-output value="../../experiments/results/tripinfo_{scenario}_{ctrl}.xml"/>
-    </output>
-</configuration>
-"""
-            out = CONFIGS_DIR / f"{scenario}_{ctrl}.sumocfg"
-            out.write_text(cfg_xml, encoding="utf-8")
-    print(f"  [OK] Written {len(scenarios)*len(controllers)} .sumocfg files")
-
-
-def write_intersection_config():
-    """Write the lane polygon configuration for video-mode lane assignment."""
-    import json
-    cfg = {
-        "intersection_id": "main_crossroads",
-        "description": "Four-way intersection - pixel coordinates for 1920x1080 video",
-        "directions": {
-            "NORTH": {
-                "polygon": [[800, 0], [1120, 0], [1120, 400], [800, 400]],
-                "centroid": [960, 200]
-            },
-            "SOUTH": {
-                "polygon": [[800, 680], [1120, 680], [1120, 1080], [800, 1080]],
-                "centroid": [960, 880]
-            },
-            "EAST": {
-                "polygon": [[1280, 350], [1920, 350], [1920, 730], [1280, 730]],
-                "centroid": [1600, 540]
-            },
-            "WEST": {
-                "polygon": [[0, 350], [640, 350], [640, 730], [0, 730]],
-                "centroid": [320, 540]
-            }
-        },
-        "note": "Adjust polygon coordinates to match your actual video/camera view"
-    }
-    out = CONFIGS_DIR / "intersection.json"
-    out.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    print(f"  [OK] Written: {out.name}")
-
-
-def write_scenarios_yaml():
-    import yaml
-    cfg = {
-        "scenarios": {
-            "low":         {"description": "Low traffic ~200 veh/hr",    "expected_density": "low"},
-            "balanced":    {"description": "Balanced ~800 veh/hr",       "expected_density": "moderate"},
-            "north_heavy": {"description": "North-heavy ~1000 veh/hr",   "expected_density": "high"},
-            "east_heavy":  {"description": "East-heavy ~1000 veh/hr",    "expected_density": "high"},
-            "peak_hour":   {"description": "Peak hour ~1600 veh/hr",     "expected_density": "severe"},
-            "surge":       {"description": "Surge from t=300s",          "expected_density": "variable"},
-            "uneven":      {"description": "Uneven distribution",        "expected_density": "moderate"},
-        }
-    }
-    out = CONFIGS_DIR / "scenarios.yaml"
-    out.write_text(yaml.dump(cfg, default_flow_style=False), encoding="utf-8")
-    print(f"  [OK] Written: {out.name}")
-
-
 if __name__ == "__main__":
-    print("=" * 60)
-    print("AI Traffic Optimizer — Network & Config Generator")
-    print("=" * 60)
-
-    NETWORKS_DIR.mkdir(parents=True, exist_ok=True)
-    ROUTES_DIR.mkdir(parents=True, exist_ok=True)
-    CONFIGS_DIR.mkdir(parents=True, exist_ok=True)
-    (ROOT / "experiments" / "results").mkdir(parents=True, exist_ok=True)
-
-    print("\n[Step 1] Checking SUMO installation...")
-    sumo_home = get_sumo_home()
-    if sumo_home:
-        print(f"  SUMO found at: {sumo_home}")
-    else:
-        print("  SUMO not found. Install SUMO first (see SIMULATION.md).")
-        print("  Route files and configs will still be generated.")
-
-    print("\n[Step 2] Writing route files...")
+    build_network()
     write_routes()
-
-    print("\n[Step 3] Writing SUMO config files...")
-    write_sumo_configs()
-
-    print("\n[Step 4] Writing intersection config...")
-    write_intersection_config()
-
-    print("\n[Step 5] Writing scenarios.yaml...")
-    try:
-        write_scenarios_yaml()
-    except ImportError:
-        print("  [SKIP] PyYAML not installed yet. Run: pip install pyyaml")
-
-    write_netgenerate_command()
-
-    print("\n[DONE] All configuration files generated.")
-    print("Next step: Install SUMO, then run netgenerate to create crossroads.net.xml")
-    print("Then run: python simulation/run_simulation.py --help")

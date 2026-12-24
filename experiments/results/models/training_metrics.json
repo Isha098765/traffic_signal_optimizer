@@ -1,26 +1,23 @@
 {
   "horizon_5min": {
-    "model_type": "xgboost",
-    "mae": 13.8331,
-    "rmse": 17.6119,
-    "r2_score": 0.4019,
-    "num_train": 2560,
-    "num_test": 640
+    "mae": 12.76,
+    "r2_score": 0.635,
+    "mae_if_nothing_changes": 14.96,
+    "num_train": 46040,
+    "num_test": 11480
   },
   "horizon_10min": {
-    "model_type": "xgboost",
-    "mae": 14.1245,
-    "rmse": 17.886,
-    "r2_score": 0.4413,
-    "num_train": 2560,
-    "num_test": 640
+    "mae": 12.96,
+    "r2_score": 0.625,
+    "mae_if_nothing_changes": 14.99,
+    "num_train": 46000,
+    "num_test": 11440
   },
   "horizon_15min": {
-    "model_type": "xgboost",
-    "mae": 13.5566,
-    "rmse": 17.618,
-    "r2_score": 0.4551,
-    "num_train": 2560,
-    "num_test": 640
+    "mae": 13.27,
+    "r2_score": 0.608,
+    "mae_if_nothing_changes": 15.21,
+    "num_train": 45960,
+    "num_test": 11400
   }
 }

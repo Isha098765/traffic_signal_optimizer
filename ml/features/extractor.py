@@ -69,19 +69,15 @@ class FeatureExtractor:
             occ_sum = 0.0
 
             for lane in lane_ids:
-                try:
-                    num_v = traci_module.lane.getLastStepVehicleNumber(lane)
-                    num_s = traci_module.lane.getLastStepHaltingNumber(lane)
-                    mean_spd = traci_module.lane.getLastStepMeanSpeed(lane) * 3.6  # m/s -> km/h
-                    occ = traci_module.lane.getLastStepOccupancy(lane) * 100.0     # %
-                    tot_vehs += num_v
-                    tot_stopped += num_s
-                    speeds.append(mean_spd)
-                    occ_sum += occ
-                except Exception:
-                    pass
+                num_v = traci_module.lane.getLastStepVehicleNumber(lane)
+                tot_vehs += num_v
+                tot_stopped += traci_module.lane.getLastStepHaltingNumber(lane)
+                waiting_time += traci_module.lane.getWaitingTime(lane)  # total over waiting vehicles
+                occ_sum += traci_module.lane.getLastStepOccupancy(lane) * 100.0  # %
+                if num_v:
+                    speeds.append(traci_module.lane.getLastStepMeanSpeed(lane) * 3.6)  # m/s -> km/h
 
-            avg_spd = float(np.mean(speeds)) if speeds else 30.0
+            avg_spd = float(np.mean(speeds)) if speeds else 50.0  # empty road: speed limit
             queue_len = float(tot_stopped)
             density = float(tot_vehs) / 0.6  # 300m * 2 lanes = 0.6 lane-km
             occ_val = min(100.0, float(occ_sum) / max(1, len(lane_ids)))
@@ -93,6 +89,6 @@ class FeatureExtractor:
             ds.stopped_count = float(tot_stopped)
             ds.density_veh_km = density
             ds.occupancy = occ_val / 100.0
-            ds.waiting_time_sec = queue_len * 12.0
+            ds.waiting_time_sec = waiting_time
 
         return state

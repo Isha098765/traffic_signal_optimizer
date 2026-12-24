@@ -1,73 +1,67 @@
 """
-ml/detection/detect.py
+Detect vehicles in a video with YOLOv8, link them between frames, and save a CSV.
 
-CLI tool for detecting and tracking vehicles from video input files.
-
-Usage:
-    python ml/detection/detect.py --input path/to/video.mp4 --output path/to/output.mp4
+    python ml/detection/detect.py --input traffic.mp4 --output detections.csv
 """
 
 from __future__ import annotations
+
 import argparse
 import csv
-import json
+import sys
 from pathlib import Path
-import cv2
-import numpy as np
 
-from ml.detection.yolo_detector import YOLOv8Detector
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from ml.detection.detector import Detector
+from ml.tracking.tracker import VehicleTracker
 
 
-def process_video(input_path: Path, output_path: Path, max_frames: int = 300) -> list[dict]:
-    detector = YOLOv8Detector()
-    cap = cv2.VideoCapture(str(input_path)) if input_path.exists() else None
-
-    records = []
-    if cap and cap.isOpened():
-        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-        frame_idx = 0
-        while cap.isOpened() and frame_idx < max_frames:
-            ret, frame = cap.read()
-            if not ret:
-                break
-            ts = frame_idx / fps
-            dets = detector.detect(frame, frame_index=frame_idx, timestamp_sec=ts)
-            for d in dets:
-                records.append(d.to_dict())
-            frame_idx += 1
-        cap.release()
-        print(f"[detect.py] Processed {frame_idx} frames from {input_path.name}. Found {len(records)} vehicle detections.")
-    else:
-        print(f"[detect.py] Video file {input_path} not found or unreadable. Generating synthetic demo detection log.")
-        dummy_frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-        for frame_idx in range(100):
-            ts = frame_idx / 30.0
-            dets = detector.detect(dummy_frame, frame_index=frame_idx, timestamp_sec=ts)
-            for d in dets:
-                records.append(d.to_dict())
-
-    # Write detections CSV
-    output_csv = output_path.parent / f"{output_path.stem}_detections.csv"
-    output_csv.parent.mkdir(parents=True, exist_ok=True)
-    if records:
-        with open(output_csv, "w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=records[0].keys())
-            writer.writeheader()
-            for row in records:
-                writer.writerow(row)
-        print(f"[detect.py] Detections saved to {output_csv}")
-
+def process_frames(frames, detector: Detector, fps: float) -> list[dict]:
+    """Detect and track vehicles in an iterable of frames."""
+    tracker, records = VehicleTracker(), []
+    for index, frame in enumerate(frames):
+        timestamp = index / fps
+        detections = detector.detect(frame, index, timestamp)
+        tracker.update(detections, index, timestamp)  # fills in each detection's track_id
+        records.extend(d.to_dict() for d in detections)
     return records
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Vehicle Detection CLI")
-    parser.add_argument("--input", type=str, default="datasets/raw/sample.mp4", help="Input MP4 video file path")
-    parser.add_argument("--output", type=str, default="datasets/processed/output.mp4", help="Output annotated video path")
-    parser.add_argument("--max-frames", type=int, default=300, help="Maximum frames to process")
+def read_frames(capture, limit: int):
+    for _ in range(limit):
+        ok, frame = capture.read()
+        if not ok:
+            return
+        yield frame
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Detect and track vehicles in a video")
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--output", default="detections.csv")
+    parser.add_argument("--max-frames", type=int, default=300)
     args = parser.parse_args()
 
-    process_video(Path(args.input), Path(args.output), max_frames=args.max_frames)
+    import cv2
+    from ml.detection.yolo_detector import YOLOv8Detector
+
+    capture = cv2.VideoCapture(args.input)
+    if not capture.isOpened():
+        raise SystemExit(f"Could not open {args.input}")
+    fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+    records = process_frames(read_frames(capture, args.max_frames), YOLOv8Detector(), fps)
+    capture.release()
+    if not records:
+        raise SystemExit("No vehicles were found.")
+    with open(args.output, "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=records[0])
+        writer.writeheader()
+        writer.writerows(records)
+    vehicles = len({r["track_id"] for r in records})
+    print(f"Saved {len(records)} detections of {vehicles} tracked vehicles to {args.output}")
 
 
 if __name__ == "__main__":

@@ -1,79 +1,42 @@
-"""
-ml/prediction/predictor.py
-
-Real-time congestion predictor module.
-Loads trained models (XGBoost / Random Forest) and predicts congestion scores
-for +5min, +10min, and +15min horizons.
-"""
+"""Forecasts congestion scores (0-100) with the trained XGBoost models."""
 
 from __future__ import annotations
-import joblib
-from pathlib import Path
-from typing import Dict
-import numpy as np
 
-from ml.optimization.heuristic_optimizer import TrafficState, DirectionState
+from pathlib import Path
+
+import numpy as np
+from xgboost import XGBRegressor
+
+from ml.optimization.heuristic_optimizer import DirectionState, TrafficState
 
 
 class CongestionPredictor:
-    """Predicts future congestion scores (+5m, +10m, +15m) per approach direction."""
-
+    HORIZONS = (5, 10, 15)
     FEATURE_NAMES = [
         "vehicle_count", "queue_length", "average_speed_kmh",
-        "occupancy", "density_veh_km", "waiting_time_sec", "congestion_score_current"
+        "occupancy", "density_veh_km", "waiting_time_sec", "congestion_score_current",
     ]
 
-    def __init__(self, models_dir: Path | None = None):
-        self.models: Dict[int, any] = {}
-        if models_dir and models_dir.exists():
-            self.load_models(models_dir)
+    def __init__(self, models_dir: Path):
+        self.models = {}
+        for minutes in self.HORIZONS:
+            model = XGBRegressor()
+            model.load_model(models_dir / f"xgboost_horizon_{minutes}min.json")
+            self.models[minutes] = model
 
-    def load_models(self, models_dir: Path):
-        """Load trained models for 5, 10, 15 minute horizons."""
-        for h in [5, 10, 15]:
-            path = models_dir / f"xgboost_horizon_{h}min.joblib"
-            if not path.exists():
-                path = models_dir / f"random_forest_horizon_{h}min.joblib"
-            if path.exists():
-                try:
-                    self.models[h] = joblib.load(path)
-                    print(f"[CongestionPredictor] Loaded model for +{h}min from {path.name}")
-                except Exception as e:
-                    print(f"[CongestionPredictor] Warning loading {path}: {e}")
+    def _forecast(self, minutes: int, approaches: list[DirectionState]) -> list[float]:
+        features = np.array([[
+            d.vehicle_count, d.queue_length, d.average_speed_kmh, d.occupancy,
+            d.density_veh_km, d.waiting_time_sec, d.congestion_score,
+        ] for d in approaches])
+        return [round(float(v), 1) for v in np.clip(self.models[minutes].predict(features), 0, 100)]
 
-    def predict_direction(self, ds: DirectionState) -> Dict[str, float]:
-        """
-        Predict +5m, +10m, +15m congestion scores for a direction state.
-        Returns dict: {'5min': score, '10min': score, '15min': score}
-        """
-        feats = np.array([[
-            ds.vehicle_count,
-            ds.queue_length,
-            ds.average_speed_kmh,
-            ds.occupancy,
-            ds.density_veh_km,
-            ds.waiting_time_sec,
-            ds.congestion_score,
-        ]])
-
-        res = {}
-        for h in [5, 10, 15]:
-            if h in self.models:
-                pred = float(self.models[h].predict(feats)[0])
-            else:
-                # Analytic fallback prediction if model file not present yet
-                trend = 1.0 + (ds.queue_length / 40.0) * (h / 15.0)
-                pred = min(100.0, max(0.0, ds.congestion_score * trend))
-            res[f"{h}min"] = float(round(pred, 1))
-
-        return res
+    def predict_direction(self, approach: DirectionState) -> dict[str, float]:
+        return {f"{m}min": self._forecast(m, [approach])[0] for m in self.HORIZONS}
 
     def predict(self, state: TrafficState) -> TrafficState:
-        """
-        Populate predicted_score_5min in all direction states of TrafficState.
-        """
-        for d_name in ["north", "south", "east", "west"]:
-            ds = getattr(state, d_name)
-            preds = self.predict_direction(ds)
-            ds.predicted_score_5min = preds["5min"]
+        """Fill in the 5-minute forecast for every approach."""
+        approaches = [state.north, state.south, state.east, state.west]
+        for approach, score in zip(approaches, self._forecast(5, approaches)):
+            approach.predicted_score_5min = score
         return state

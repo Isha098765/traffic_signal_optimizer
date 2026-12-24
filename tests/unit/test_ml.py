@@ -1,50 +1,73 @@
-"""
-tests/unit/test_ml.py
-
-Unit tests for heuristic signal optimizer, feature extractor, and predictor.
-"""
-
-import pytest
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+import pytest
 
-from ml.optimization.heuristic_optimizer import HeuristicOptimizer, TrafficState, DirectionState
-from ml.prediction.predictor import CongestionPredictor
+from ml.detection.detect import process_frames
+from ml.detection.detector import DetectionRecord, Detector
 from ml.features.congestion import CongestionEstimator
+from ml.optimization.heuristic_optimizer import DirectionState, HeuristicOptimizer, TrafficState
+from ml.prediction.predictor import CongestionPredictor
+
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def test_heuristic_optimizer():
-    opt = HeuristicOptimizer()
-    state = TrafficState(
-        sim_time=100.0,
-        north=DirectionState("NORTH", queue_length=25.0, waiting_time_sec=80.0, predicted_score_5min=75.0),
-        south=DirectionState("SOUTH", queue_length=20.0, waiting_time_sec=60.0, predicted_score_5min=60.0),
-        east=DirectionState("EAST", queue_length=5.0, waiting_time_sec=15.0, predicted_score_5min=20.0),
-        west=DirectionState("WEST", queue_length=4.0, waiting_time_sec=10.0, predicted_score_5min=15.0),
+def busy_north():
+    return TrafficState(
+        sim_time=100,
+        north=DirectionState("NORTH", queue_length=25, waiting_time_sec=80),
+        south=DirectionState("SOUTH", queue_length=20, waiting_time_sec=60),
+        east=DirectionState("EAST", queue_length=5, waiting_time_sec=15),
+        west=DirectionState("WEST", queue_length=4, waiting_time_sec=10),
     )
 
-    decision = opt.optimize(state=state, current_phase="EW", elapsed_green_sec=20.0)
-    assert decision.recommended_phase == "NS"
-    assert decision.switched is True
-    assert decision.ns_priority_score > decision.ew_priority_score
+
+def test_optimizer_gives_green_to_the_longer_queue():
+    decision = HeuristicOptimizer().optimize(busy_north(), "EW", elapsed_green_sec=20)
+    assert decision.switched and decision.recommended_phase == "NS"
 
 
-def test_congestion_estimator():
-    est = CongestionEstimator()
-    ds = DirectionState("NORTH", vehicle_count=30, queue_length=20, average_speed_kmh=15, occupancy=0.5, density_veh_km=60)
-    score = est.score_direction(ds)
-    assert 0.0 <= score <= 100.0
-    assert score > 30.0
+def test_optimizer_respects_minimum_green():
+    decision = HeuristicOptimizer().optimize(busy_north(), "EW", elapsed_green_sec=5)
+    assert not decision.switched and decision.recommended_phase == "EW"
 
 
-def test_predictor():
-    pred = CongestionPredictor(models_dir=ROOT / "experiments" / "results" / "models")
-    ds = DirectionState("NORTH", vehicle_count=15, queue_length=10, average_speed_kmh=25, occupancy=0.3, density_veh_km=30, congestion_score=40.0)
-    res = pred.predict_direction(ds)
-    assert "5min" in res
-    assert "10min" in res
-    assert "15min" in res
+def test_optimizer_respects_maximum_green():
+    decision = HeuristicOptimizer().optimize(busy_north(), "NS", elapsed_green_sec=90)
+    assert decision.switched and decision.recommended_phase == "EW"
+
+
+def test_congestion_score_rises_with_the_queue():
+    estimator = CongestionEstimator()
+    quiet = DirectionState("NORTH", queue_length=1, average_speed_kmh=45, density_veh_km=5)
+    busy = DirectionState("NORTH", queue_length=20, average_speed_kmh=10, density_veh_km=60)
+    assert 0 <= estimator.score_direction(quiet) < estimator.score_direction(busy) <= 100
+
+
+def test_predictor_uses_a_model_for_each_horizon():
+    predictor = CongestionPredictor(ROOT / "experiments" / "results" / "models")
+    assert set(predictor.models) == {5, 10, 15}
+    quiet = predictor.predict_direction(DirectionState("NORTH", vehicle_count=2, average_speed_kmh=48, congestion_score=6))
+    busy = predictor.predict_direction(DirectionState(
+        "NORTH", vehicle_count=40, queue_length=50, average_speed_kmh=5, occupancy=1,
+        density_veh_km=120, waiting_time_sec=550, congestion_score=95))
+    assert set(quiet) == {"5min", "10min", "15min"}
+    assert all(0 < quiet[k] < busy[k] <= 100 for k in quiet)
+
+
+def test_a_moving_vehicle_keeps_its_track_id():
+    class OneCar(Detector):
+        def detect(self, frame, frame_index=0, timestamp_sec=0.0):
+            x = 100 + frame_index * 5
+            return [DetectionRecord(frame_index, timestamp_sec, (x, 50, x + 60, 90), 0.9, 2, "car")]
+
+    records = process_frames([None] * 10, OneCar(), fps=30)
+    assert len(records) == 10
+    assert {r["track_id"] for r in records} == {1}
+
+
+def test_video_detection_without_yolo_fails_instead_of_inventing_vehicles(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "ultralytics", None)
+    from ml.detection.yolo_detector import YOLOv8Detector
+    with pytest.raises(RuntimeError):
+        YOLOv8Detector()

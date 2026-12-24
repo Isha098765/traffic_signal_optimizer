@@ -237,6 +237,10 @@ class HeuristicOptimizer:
                 # Force-keep current phase
                 recommended_phase = current_phase
                 winning_score = ns_score if current_phase == "NS" else ew_score
+        elif elapsed_green_sec >= self.constraints.max_green_sec:
+            # The other direction must get a turn after max_green
+            recommended_phase = "EW" if current_phase == "NS" else "NS"
+            winning_score = ns_score if recommended_phase == "NS" else ew_score
 
         switched = recommended_phase != current_phase
         green_duration = self._compute_green_duration(winning_score, total_score)
@@ -291,7 +295,7 @@ class HeuristicOptimizer:
             dom_pred = max(state.east.predicted_score_5min, state.west.predicted_score_5min)
             direction_str = "East/West"
 
-        pred_level = self._score_to_level(dom_pred)
+        forecast = f", 5-minute forecast: {self._score_to_level(dom_pred)} ({dom_pred:.0f}/100)" if dom_pred else ""
 
         if switched:
             action = f"Switched to {recommended} phase"
@@ -299,8 +303,7 @@ class HeuristicOptimizer:
             action = f"Maintained {recommended} phase"
 
         return (
-            f"{action}. {direction_str} queue: {dom_q:.0f} vehicles, "
-            f"predicted +5min congestion: {pred_level} ({dom_pred:.0f}/100). "
+            f"{action}. {direction_str} queue: {dom_q:.0f} vehicles{forecast}. "
             f"NS priority={ns_score:.3f}, EW priority={ew_score:.3f}. "
             f"Recommended green: {duration:.0f}s "
             f"(min={self.constraints.min_green_sec:.0f}s, max={self.constraints.max_green_sec:.0f}s)."

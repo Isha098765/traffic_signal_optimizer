@@ -2,7 +2,7 @@
 ml/tracking/tracker.py
 
 Vehicle tracker for maintaining persistent track IDs across video frames.
-Uses IoU matching and kalman/velocity prediction logic.
+Matches each detection to the previous frame by bounding-box overlap (IoU).
 """
 
 from __future__ import annotations
