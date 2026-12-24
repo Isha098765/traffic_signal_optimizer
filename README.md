@@ -85,3 +85,11 @@ Then open http://localhost:3000. Run the tests with `python -m pytest`.
 - Left and right turns share the green with traffic going straight.
 - Video detection (`ml/detection/detect.py`) uses YOLOv8 with a simple overlap-based tracker. It is separate from the signal controller and has not been tested on real footage.
 - This is a study project and must not control real traffic signals.
+
+## Team
+
+| Name | Enrollment No. |
+|---|---|
+| Isha Jain | EN23CS301446 |
+| Ishan Ameriya | EN23CS301451 |
+| Harshvardhan Singh Chauhan | EN23CS301427 |
