@@ -1,0 +1,4 @@
+-r backend/requirements.txt
+-r simulation/requirements.txt
+pytest>=8
+httpx

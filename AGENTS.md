@@ -1,23 +1,12 @@
 # AGENTS.md — AI Agent Guidelines
 
-This file defines how AI agents (Antigravity) should operate within this repository.
+This file defines how AI agents should operate within this repository.
 
 ---
 
 ## Repository Map
 
-```
-ai-traffic-optimizer/
-├── frontend/       React dashboard (TypeScript)
-├── backend/        FastAPI + PostgreSQL
-├── ml/             All ML: detection, tracking, features, prediction, optimization
-├── simulation/     SUMO network, routes, controllers
-├── datasets/       Data files (mostly gitignored)
-├── experiments/    Results, model artifacts, charts
-├── tests/          Unit, integration, API tests
-├── scripts/        One-off utility scripts
-└── docs/           Architecture, methodology docs
-```
+See "Project structure" in [README.md](README.md).
 
 ---
 
@@ -47,23 +36,11 @@ ai-traffic-optimizer/
 
 ---
 
-## Phase Order (Do Not Skip)
+## Configuration
 
-Phase 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → (13 optional) → 14
-
-See PROJECT_PLAN.md for full details.
-
----
-
-## Configuration Files (Always Use)
-
-- `ml/configs/congestion.yaml` — congestion formula weights
-- `ml/configs/signal_constraints.yaml` — signal timing limits
-- `ml/configs/model_config.yaml` — ML hyperparameters
-- `simulation/configs/intersection.json` — lane polygon definitions
-- `simulation/configs/scenarios.yaml` — scenario parameters
-
-**Never hard-code these values in Python files.**
+- `ml/configs/congestion.yaml`: congestion formula weights
+- `ml/configs/signal_constraints.yaml`: signal timing limits
+- `simulation/configs/intersection.json`: lane areas for video
 
 ---
 
@@ -72,12 +49,7 @@ See PROJECT_PLAN.md for full details.
 Before marking any phase complete:
 
 ```bash
-# Run all tests
-pytest tests/
-
-# Run specific module tests
-pytest tests/unit/test_features.py
-pytest tests/api/test_traffic.py
+python -m pytest
 ```
 
 ---
@@ -88,5 +60,4 @@ pytest tests/api/test_traffic.py
 2. Write a concrete implementation
 3. Write tests
 4. Wire into the pipeline
-5. Update ARCHITECTURE.md if the architecture changed
-6. Update CHANGELOG.md
+5. Update CHANGELOG.md

@@ -1,120 +1,87 @@
-# 🚦 Intelligent Traffic Congestion Prediction and Adaptive Traffic Signal Optimization Using AI/ML
+# Traffic Signal Optimizer
 
-> **CSE Final Year Major Project** — A complete, end-to-end AI/ML traffic management platform.
+An adaptive traffic signal for a four-way junction, tested in the [SUMO](https://eclipse.dev/sumo/) traffic simulator. It gives green to the direction that needs it most, instead of following a fixed timer.
 
----
+![Dashboard](docs/screenshots/overview.png)
 
-## Project Vision
+## Results
 
-This system detects vehicles from traffic video, tracks them, estimates traffic conditions, predicts future congestion, dynamically optimizes traffic signal timings, and demonstrates improvements through a realistic SUMO traffic simulation — all displayed on a professional React dashboard.
+Average waiting time per vehicle in seconds, over five simulated runs per scenario:
 
-```
-Traffic Video / SUMO Simulation
-→ Vehicle Detection (YOLO)
-→ Vehicle Tracking (ByteTrack)
-→ Lane Assignment
-→ Feature Extraction (count/speed/queue/occupancy/density)
-→ Congestion Estimation + Prediction (XGBoost / LSTM)
-→ Adaptive Signal Optimization (Heuristic → GA → optional RL)
-→ SUMO Simulation + TraCI
-→ Performance Evaluation
-→ FastAPI Backend
-→ React Dashboard
-```
+| Scenario | 45s timer | 10s timer | Adaptive | Adaptive + ML forecast |
+|---|---|---|---|---|
+| Low traffic | 14.5 | 5.8 | 6.3 | 6.1 |
+| Balanced | 14.3 | 5.8 | 5.5 | 5.5 |
+| North-heavy | 16.4 | 6.6 | 4.7 | 4.8 |
+| East-heavy | 14.8 | 6.8 | 5.4 | 5.2 |
+| Peak hour | 15.8 | 6.7 | 6.5 | 6.4 |
+| Surge | 13.8 | 5.6 | 4.9 | 4.9 |
+| Uneven | 13.8 | 5.5 | 5.2 | 5.1 |
+| **Average** | **14.8** | **6.1** | **5.5** | **5.4** |
 
----
+- Adaptive control cut average waiting by **63%** compared with a 45-second timer.
+- Against a 10-second timer, the best of the six fixed timers tried, the gain was **10%**. In low traffic that timer was slightly better.
+- Adding the ML forecast made little difference (1%).
 
-## Quick Start
+All 140 runs are saved in [`benchmark.json`](experiments/results/benchmark.json). Reproduce them with `python scripts/run_experiment.py` (about 10 minutes).
 
-### Prerequisites
+## How it works
 
-- Python 3.10+
-- Node.js 18+
-- Docker & Docker Compose
-- SUMO 1.18+
-- PostgreSQL 15+
+1. Every 5 seconds the controller reads the queue, waiting time and density on each approach from SUMO.
+2. A weighted score decides whether north-south or east-west should be green.
+3. Green lasts between 10 and 90 seconds, and every change goes through 3 seconds of yellow and 2 seconds of all-red.
 
-### Installation
+Optionally, XGBoost models add a congestion forecast to the score. They are trained on synthetic data. On an unseen day the 5-minute model has a mean error of 12.8 points on a 0-100 scale, against 15.0 for assuming nothing changes.
 
-```bash
-# Clone the repo
-git clone <repo-url>
-cd ai-traffic-optimizer
+The dashboard replays one recorded simulation and can run new ones.
 
-# Copy environment template
-cp .env.example .env
+![Benchmark page](docs/screenshots/benchmarks.png)
 
-# Start all services via Docker
-docker-compose up --build
+## Run it
 
-# OR run locally (see docs/SETUP.md)
-```
-
-### Run SUMO Simulation (Phase 1)
+You need Python 3.10+ and Node.js 18+.
 
 ```bash
-cd simulation
-python controllers/fixed_time_controller.py --scenario balanced
+git clone https://github.com/Isha098765/traffic_signal_optimizer.git
+cd traffic_signal_optimizer
+pip install -r requirements-dev.txt
 ```
 
-### Run Video Detection (Phase 5)
+This installs SUMO too. Run one simulation:
 
 ```bash
-cd ml/detection
-python detect.py --input ../../datasets/raw/sample.mp4 --output ../../datasets/processed/
+python simulation/run_simulation.py --scenario north_heavy --controller adaptive
 ```
 
-### Run Dashboard
+Start the dashboard with two terminals:
+
+```bash
+python -m uvicorn backend.app.main:app --port 8000
+```
 
 ```bash
 cd frontend
-npm install && npm run dev
+npm install
+npm run dev
 ```
 
----
+Then open http://localhost:3000. Run the tests with `python -m pytest`.
 
-## Documentation
+## Project structure
 
-| Document | Description |
-|----------|-------------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture and design |
-| [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md) | Full requirements specification |
-| [PROJECT_PLAN.md](PROJECT_PLAN.md) | Phased implementation plan |
-| [DATASET.md](DATASET.md) | Data sources and strategy |
-| [ML_METHODOLOGY.md](ML_METHODOLOGY.md) | ML models and training approach |
-| [OPTIMIZATION.md](OPTIMIZATION.md) | Signal optimization algorithm |
-| [SIMULATION.md](SIMULATION.md) | SUMO simulation design |
-| [API.md](API.md) | FastAPI endpoint reference |
-| [DECISIONS.md](DECISIONS.md) | Architecture decision records |
-| [TESTING.md](TESTING.md) | Testing strategy |
-| [EXPERIMENTS.md](EXPERIMENTS.md) | Experiment results |
-| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| Folder | Contents |
+|---|---|
+| `simulation/` | Road network, traffic scenarios and signal controllers |
+| `ml/` | Signal scoring, congestion forecast, and video detection |
+| `backend/` | FastAPI server |
+| `frontend/` | React and TypeScript dashboard |
+| `scripts/` | Benchmark, dashboard recording and network building |
+| `tests/` | Unit, API and SUMO tests |
+| `docs/planning/` | Original design documents |
 
----
+## Limitations
 
-## Project Structure
-
-```
-ai-traffic-optimizer/
-├── frontend/           React + Vite + TypeScript dashboard
-├── backend/            FastAPI + SQLAlchemy + PostgreSQL
-├── ml/                 Detection, tracking, prediction, optimization
-├── simulation/         SUMO networks, routes, controllers
-├── datasets/           Raw, processed, and generated data
-├── experiments/        Baseline, prediction, optimization results
-├── tests/              Unit, integration, and API tests
-├── docs/               Architecture, methodology, decisions
-└── scripts/            Utility scripts
-```
-
----
-
-## Safety Notice
-
-> ⚠️ This is a **research and prototype system**. Signal recommendations are for simulation and academic purposes only. This system must NOT be used to directly control real-world traffic signals.
-
----
-
-## License
-
-MIT License — see [LICENSE](LICENSE)
+- Everything is simulated: one junction with made-up traffic levels, no pedestrians, and driving on the right.
+- Left and right turns share the green with traffic going straight.
+- Video detection (`ml/detection/detect.py`) uses YOLOv8 with a simple overlap-based tracker. It is separate from the signal controller and has not been tested on real footage.
+- This is a study project and must not control real traffic signals.
