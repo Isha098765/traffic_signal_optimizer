@@ -1,16 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { IntersectionState } from '../types';
-import { Video, Layers, Eye } from 'lucide-react';
 
 interface VisualizerProps {
   state: IntersectionState;
 }
 
 export const IntersectionVisualizer: React.FC<VisualizerProps> = ({ state }) => {
-  const [viewMode, setViewMode] = useState<'schematic' | 'camera'>('camera');
-
-  const isNSGreen = state.current_phase === 'NS';
-  const isEWGreen = state.current_phase === 'EW';
+  const isNSGreen = state.current_phase === 'NS' && state.active_green_sec > 0;
+  const isEWGreen = state.current_phase === 'EW' && state.active_green_sec > 0;
 
   const north = state.directions.NORTH || { vehicle_count: 0, queue_length: 0, congestion_score: 0 };
   const south = state.directions.SOUTH || { vehicle_count: 0, queue_length: 0, congestion_score: 0 };
@@ -21,31 +18,7 @@ export const IntersectionVisualizer: React.FC<VisualizerProps> = ({ state }) => 
     <div className="glass-panel" style={{ padding: '20px', position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>Intersection Live Feed</h3>
-          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.06)', padding: '2px', borderRadius: '6px' }}>
-            <button
-              onClick={() => setViewMode('camera')}
-              style={{
-                padding: '4px 8px', borderRadius: '4px', border: 'none',
-                background: viewMode === 'camera' ? 'var(--accent-blue)' : 'transparent',
-                color: '#fff', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: '4px'
-              }}
-            >
-              <Video size={12} /> Real Camera Feed
-            </button>
-            <button
-              onClick={() => setViewMode('schematic')}
-              style={{
-                padding: '4px 8px', borderRadius: '4px', border: 'none',
-                background: viewMode === 'schematic' ? 'var(--accent-blue)' : 'transparent',
-                color: '#fff', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: '4px'
-              }}
-            >
-              <Layers size={12} /> SVG Topology
-            </button>
-          </div>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>Intersection</h3>
         </div>
 
         <div style={{ display: 'flex', gap: '12px' }}>
@@ -58,60 +31,6 @@ export const IntersectionVisualizer: React.FC<VisualizerProps> = ({ state }) => 
         </div>
       </div>
 
-      {viewMode === 'camera' ? (
-        <div style={{
-          width: '100%',
-          height: '340px',
-          borderRadius: '12px',
-          backgroundImage: 'url("/traffic_cam_feed.png")',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          position: 'relative',
-          border: '1px solid rgba(255,255,255,0.15)',
-          overflow: 'hidden'
-        }}>
-          {/* Active Overlay Labels */}
-          <div style={{ position: 'absolute', top: '10px', left: '10px' }} className="badge badge-green">
-            <Eye size={12} /> CAM-01 • AI YOLOv8 PERCEPTION LIVE
-          </div>
-
-          {/* North Approach Box */}
-          <div style={{
-            position: 'absolute', top: '20px', left: '40%',
-            background: 'rgba(0,0,0,0.75)', border: '1px solid var(--accent-blue)',
-            padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#fff'
-          }}>
-            NORTH: Q={north.queue_length} ({north.congestion_score}%)
-          </div>
-
-          {/* South Approach Box */}
-          <div style={{
-            position: 'absolute', bottom: '20px', left: '40%',
-            background: 'rgba(0,0,0,0.75)', border: '1px solid var(--accent-blue)',
-            padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#fff'
-          }}>
-            SOUTH: Q={south.queue_length} ({south.congestion_score}%)
-          </div>
-
-          {/* West Approach Box */}
-          <div style={{
-            position: 'absolute', top: '45%', left: '15px',
-            background: 'rgba(0,0,0,0.75)', border: '1px solid var(--accent-amber)',
-            padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#fff'
-          }}>
-            WEST: Q={west.queue_length}
-          </div>
-
-          {/* East Approach Box */}
-          <div style={{
-            position: 'absolute', top: '45%', right: '15px',
-            background: 'rgba(0,0,0,0.75)', border: '1px solid var(--accent-amber)',
-            padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#fff'
-          }}>
-            EAST: Q={east.queue_length}
-          </div>
-        </div>
-      ) : (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <svg width="340" height="340" viewBox="0 0 400 400" style={{ background: '#070a0f', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
             <rect x="150" y="0" width="100" height="400" fill="#1e293b" />
@@ -135,7 +54,6 @@ export const IntersectionVisualizer: React.FC<VisualizerProps> = ({ state }) => 
             <text x="60" y="195" fill="#f3f4f6" textAnchor="middle" fontSize="12" fontWeight="bold">WEST</text>
           </svg>
         </div>
-      )}
 
       <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-around', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
         <div>Active Green: <span style={{ color: '#fff', fontFamily: 'var(--font-mono)' }}>{Math.round(state.active_green_sec)}s</span></div>

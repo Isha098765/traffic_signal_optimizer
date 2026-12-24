@@ -1,46 +1,42 @@
-"""
-tests/api/test_backend.py
-
-API integration tests using FastAPI TestClient.
-"""
-
-import sys
+import json
 from pathlib import Path
-from fastapi.testclient import TestClient
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+import pytest
+from fastapi.testclient import TestClient
 
 from backend.app.main import app
 
 client = TestClient(app)
+BENCHMARK = json.loads(
+    (Path(__file__).resolve().parents[2] / "experiments/results/benchmark.json").read_text())
 
 
-def test_root():
-    res = client.get("/")
-    assert res.status_code == 200
-    assert "operational" in res.json()["message"]
+def test_state_comes_from_the_recorded_run():
+    state = client.get("/api/v1/intersections/main/state").json()
+    assert set(state["directions"]) == {"NORTH", "SOUTH", "EAST", "WEST"}
+    assert "Recorded SUMO run" in state["source"]
 
 
-def test_intersection_state():
-    res = client.get("/api/v1/intersections/main/state")
-    assert res.status_code == 200
-    data = res.json()
-    assert "directions" in data
-    assert "NORTH" in data["directions"]
+def test_predictions_cover_all_approaches():
+    assert len(client.get("/api/v1/predictions").json()) == 4
 
 
-def test_predictions():
-    res = client.get("/api/v1/predictions")
-    assert res.status_code == 200
-    preds = res.json()
-    assert len(preds) == 4
+def test_benchmark_matches_the_saved_runs():
+    results = client.get("/api/v1/experiments/benchmark").json()["results"]
+    for scenario, controllers in results.items():
+        waits = [r["avg_waiting_time_sec"] for r in BENCHMARK["runs"]
+                 if (r["scenario"], r["controller"]) == (scenario, "adaptive")]
+        assert controllers["adaptive"]["avg_waiting_time_sec"] == pytest.approx(sum(waits) / len(waits), abs=0.01)
 
 
-def test_benchmark():
-    res = client.get("/api/v1/experiments/benchmark?scenario=north_heavy")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["scenario"] == "north_heavy"
-    assert "improvement_waiting_time_pct" in data
+def test_simulation_endpoint_runs_sumo():
+    pytest.importorskip("traci")
+    body = {"scenario": "low", "controller": "adaptive", "seed": 1}
+    result = client.post("/api/v1/simulation/run", json=body).json()
+    saved = next(r for r in BENCHMARK["runs"]
+                 if (r["scenario"], r["controller"], r["seed"]) == ("low", "adaptive", 1))
+    assert result["vehicles_completed"] == saved["vehicles_completed"]
+
+
+def test_unknown_scenario_is_rejected():
+    assert client.post("/api/v1/simulation/run", json={"scenario": "moon"}).status_code == 422

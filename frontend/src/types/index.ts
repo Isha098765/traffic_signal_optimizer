@@ -14,7 +14,8 @@ export interface IntersectionState {
   current_phase: 'NS' | 'EW';
   active_green_sec: number;
   directions: Record<string, DirectionMetric>;
-  decision?: SignalDecision;
+  decision: SignalDecision;
+  source: string;
 }
 
 export interface SignalDecision {
@@ -40,22 +41,36 @@ export interface CongestionPrediction {
   risk_level: 'LOW' | 'MODERATE' | 'HIGH' | 'SEVERE';
 }
 
-export interface BenchmarkComparison {
-  scenario: string;
-  fixed: {
-    avg_waiting_time_sec: number;
-    avg_queue_length: number;
-    throughput: number;
-    avg_speed_kmh: number;
-    total_stops: number;
-  };
-  adaptive: {
-    avg_waiting_time_sec: number;
-    avg_queue_length: number;
-    throughput: number;
-    avg_speed_kmh: number;
-    total_stops: number;
-  };
-  improvement_waiting_time_pct: number;
-  improvement_queue_length_pct: number;
+export interface FeatureImportance {
+  feature: string;
+  importance: number;
 }
+
+export interface RunMetrics {
+  scenario: string;
+  controller: string;
+  seed: number;
+  vehicles_completed: number;
+  avg_waiting_time_sec: number;
+  avg_queue_length: number;
+  avg_speed_kmh: number;
+}
+
+type ControllerId = 'fixed' | 'fixed_tuned' | 'adaptive' | 'adaptive_ml';
+
+export interface Benchmark {
+  seeds: number[];
+  results: Record<string, Record<ControllerId, RunMetrics> & {
+    waiting_reduction_pct: { fixed: number; fixed_tuned: number };
+  }>;
+}
+
+export const SCENARIO_NAMES: Record<string, string> = {
+  low: 'Low traffic', balanced: 'Balanced', north_heavy: 'North-heavy', east_heavy: 'East-heavy',
+  peak_hour: 'Peak hour', surge: 'Surge', uneven: 'Uneven',
+};
+
+export const CONTROLLER_NAMES: Record<string, string> = {
+  fixed: 'Fixed timer, 45s green', fixed_tuned: 'Fixed timer, 10s green',
+  adaptive: 'Adaptive', adaptive_ml: 'Adaptive with ML forecast',
+};

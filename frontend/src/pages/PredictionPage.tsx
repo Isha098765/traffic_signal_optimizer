@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { fetchFeatureImportance } from '../services/api';
 import { CongestionPrediction } from '../types';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from 'recharts';
 
@@ -7,21 +8,22 @@ interface PredictionPageProps {
 }
 
 export const PredictionPage: React.FC<PredictionPageProps> = ({ predictions }) => {
-  const shapData = [
-    { feature: 'Vehicle Count', importance: 83.8 },
-    { feature: 'Current Score', importance: 3.6 },
-    { feature: 'Occupancy', importance: 3.5 },
-    { feature: 'Waiting Time', importance: 3.2 },
-    { feature: 'Queue Length', importance: 2.9 },
-    { feature: 'Avg Speed', importance: 2.9 },
-  ];
+  const [importance, setImportance] = useState<{ feature: string; importance: number }[]>([]);
+
+  useEffect(() => {
+    fetchFeatureImportance()
+      .then(({ features }) => setImportance(features.map((f) => ({
+        feature: f.feature.replace(/_/g, ' '), importance: Math.round(f.importance * 1000) / 10,
+      }))))
+      .catch(() => setImportance([]));
+  }, []);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '6px' }}>Multi-Horizon Congestion Forecasting (+5m, +10m, +15m)</h3>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-          XGBoost / Random Forest trained prediction pipelines forecasting future congestion levels per approach.
+          XGBoost forecasts per approach. The models were trained on synthetic data, so treat these as a demonstration.
         </p>
 
         <div style={{ height: '320px', width: '100%' }}>
@@ -43,10 +45,10 @@ export const PredictionPage: React.FC<PredictionPageProps> = ({ predictions }) =
 
       <div className="grid-2">
         <div className="glass-panel" style={{ padding: '20px' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '16px' }}>SHAP Feature Importance Analysis</h3>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '16px' }}>Feature importance (5-minute model)</h3>
           <div style={{ height: '260px', width: '100%' }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={shapData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
+              <BarChart data={importance} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                 <XAxis type="number" stroke="#9ca3af" unit="%" />
                 <YAxis type="category" dataKey="feature" stroke="#9ca3af" fontSize={12} />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Cpu, Layers, Play, Video, BarChart3, Radio } from 'lucide-react';
+import { Activity, Cpu, Layers, Play, BarChart3, Radio } from 'lucide-react';
 
 interface NavbarProps {
   activeTab: string;
@@ -9,11 +9,10 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, systemStatus }) => {
   const navItems = [
-    { id: 'overview', label: 'Live Overview', icon: Activity },
+    { id: 'overview', label: 'Overview', icon: Activity },
     { id: 'prediction', label: 'ML Forecasting', icon: Cpu },
     { id: 'optimization', label: 'Signal Optimizer', icon: Layers },
-    { id: 'simulation', label: 'SUMO Control', icon: Play },
-    { id: 'video', label: 'Video Analytics', icon: Video },
+    { id: 'simulation', label: 'Run Simulation', icon: Play },
     { id: 'experiments', label: 'Benchmarks', icon: BarChart3 },
   ];
 
@@ -65,7 +64,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, systemS
       </nav>
 
       <div className="badge badge-green">
-        <span className="dot-pulse" style={{ background: 'var(--accent-green)' }}></span>
         {systemStatus}
       </div>
     </header>

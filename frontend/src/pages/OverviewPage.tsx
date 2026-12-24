@@ -58,7 +58,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state }) => {
           <div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Active Signal Phase</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700 }}>
-              {state.current_phase} Green
+              {state.active_green_sec > 0 ? `${state.current_phase} green` : 'Changing'}
             </div>
           </div>
         </div>
